@@ -1,0 +1,550 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>IMS Email Web</title>
+<meta name="theme-color" content="#09090a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="IMS Email">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f6f6f7,#0f0f11);--ink:light-dark(#111113,#f4f4f5);--mute:light-dark(#5f5f66,#a1a1aa);--line:light-dark(#e2e2e5,#2a2a2e);--card:light-dark(#fff,#18181b);--g:#09090a;--lime:#d4d4d8;--ok:light-dark(#c4161c,#ff5a5f);--okbg:light-dark(#fdeaea,#3a1214);--coral:#E31E24;--warnbg:light-dark(#fdeaea,#2e1213);--hot:light-dark(#15803d,#4ade80);--hotbg:light-dark(#e7f7ec,#0f2e1c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:"Inter Tight",Inter,sans-serif;line-height:1.05;margin:0}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:0;border-radius:10px;min-height:44px;padding:0 14px;font-weight:600}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,a:focus-visible{outline:3px solid #f87171;outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="boot">Cargando…</div>
+<div id="auth"><form class="box" id="authF" novalidate>
+  <h1>IMS Email Web</h1>
+  <p>Entra con el mismo email y contraseña de tu IMS Sales Tracker.</p>
+  <label>Email<input type="email" id="aEmail" autocomplete="email" inputmode="email"></label>
+  <label>Contraseña<input type="password" id="aPass" autocomplete="current-password"></label>
+  <div class="err" id="aErr"></div>
+  <button type="submit" class="save" id="aBtn">Entrar</button>
+</form></div>
+<div id="app">
+<style>
+header{background:var(--g);color:#fff;padding:22px 16px 18px;border-bottom:4px solid var(--coral)}
+.wrap{max-width:1000px;margin:0 auto}
+.userbar{display:flex;justify-content:flex-end;align-items:center;gap:10px;font-size:13px;color:var(--lime);margin-bottom:8px}
+.userbar button{min-height:34px;font-size:13px;background:transparent;color:#fff;border:1px solid rgba(255,255,255,.3)}
+#auth{display:none;min-height:100dvh;align-items:center;justify-content:center;padding:24px 16px;background:var(--g)}
+#auth .box{width:min(380px,100%);background:var(--card);color:var(--ink);border-radius:18px;padding:24px;border-top:5px solid var(--coral);display:grid;gap:12px}
+#auth h1{font:700 30px/1.05 "Inter Tight",sans-serif;margin:0}
+#auth p{margin:0;color:var(--mute);font-size:14px}
+#auth input{min-height:46px;border:1px solid var(--line);border-radius:10px;padding:0 12px;background:var(--bg);font-size:16px}
+#auth .err{color:var(--coral);font-size:14px;min-height:20px}
+#app{display:none}
+#boot{padding:60px 16px;text-align:center;color:var(--mute)}
+header h1{font-size:clamp(30px,7vw,44px)}
+header p{margin:4px 0 16px;color:var(--lime);font-size:15px}
+.stats{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.stats div{background:rgba(255,255,255,.08);border-radius:12px;padding:10px 8px}
+.stats .hotS b{color:#4ade80}
+.stats b{display:block;font:700 clamp(22px,5vw,30px)/1 "Inter Tight",sans-serif}
+.stats span{font-size:13px;color:var(--lime)}
+.bar{height:8px;border-radius:8px;background:rgba(255,255,255,.15);margin-top:14px;overflow:hidden;display:flex}
+.bar i{display:block;background:var(--coral)}.bar i+i{background:#fff}
+.legend{font-size:13px;color:var(--lime);margin-top:6px}
+</style>
+<header><div class="wrap">
+  <div class="userbar"><span id="uEmail"></span><button id="logoutBtn" type="button">Cerrar sesión</button></div>
+  <h1>IMS Email Web</h1>
+  <p>Prospectos sacados de la web · seguimiento de emails y llamadas</p>
+  <div class="stats">
+    <div><b id="sTot">–</b><span>Negocios</span></div>
+    <div><b id="sEm">–</b><span>Email enviado</span></div>
+    <div><b id="sCall">–</b><span>Llamados</span></div>
+    <div><b id="sPend">–</b><span>Sin email</span></div>
+    <div class="hotS"><b id="sHot">–</b><span>Calientes</span></div>
+  </div>
+  <div class="bar"><i id="bEm"></i><i id="bCall"></i></div>
+  <div class="legend" id="legend"></div>
+</div></header>
+
+<style>
+#today{display:none;background:var(--card);border-bottom:1px solid var(--line);padding:12px 16px}
+#today h3{margin:0 0 4px;font:700 18px/1.2 "Inter Tight",sans-serif}
+#today h3 span{color:var(--coral)}
+.rem{display:flex;gap:8px;align-items:center;padding:8px 0;border-top:1px solid var(--line);flex-wrap:wrap}
+.rem div{flex:1 1 180px}
+.rem b{display:block}
+.rem small{color:var(--mute);font-size:13px}
+.rem small.late{color:var(--coral);font-weight:600}
+.rem button{min-height:38px;font-size:14px}
+</style>
+<section id="today"><div class="wrap"><h3>Pendientes de hoy <span id="tCount"></span></h3><div id="tList"></div></div></section>
+
+<style>
+.tools{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);padding:10px 16px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+#q{flex:1 1 200px;min-height:44px;border:1px solid var(--line);border-radius:10px;padding:0 12px;background:var(--card);font-size:16px}
+#catF.on{border-color:var(--coral);color:var(--coral);font-weight:600}
+#sort,#catF{min-height:44px;border:1px solid var(--line);border-radius:10px;padding:0 8px;background:var(--card);font-size:15px}
+.add{background:var(--coral);color:#fff}
+.tabs{display:flex;gap:6px;overflow-x:auto;margin-top:10px;scrollbar-width:none}
+.tabs button{flex:none;background:transparent;border:1px solid var(--line);font-weight:500;font-size:14px;min-height:38px;border-radius:20px;padding:0 12px}
+.tabs button[aria-pressed=true]{background:var(--coral);color:#fff;border-color:var(--coral)}
+.tabs small{opacity:.75;margin-left:4px}
+</style>
+<div class="tools"><div class="wrap">
+  <div class="row">
+    <input id="q" type="search" placeholder="Buscar nombre, email, teléfono, pueblo…" autocomplete="off">
+    <select id="sort" aria-label="Ordenar">
+      <option value="new">Agregados recientes</option>
+      <option value="name">Nombre A–Z</option>
+      <option value="old">Último email: más viejo</option>
+      <option value="recent">Último email: más reciente</option>
+      <option value="rem">Recordatorio más próximo</option>
+    </select>
+    <select id="catF" aria-label="Filtrar por categoría"><option value="">Todas las categorías</option></select>
+    <button class="add" id="addBtn">+ Nuevo negocio</button>
+  </div>
+  <div class="tabs" id="tabs"></div>
+</div></div>
+
+<style>
+main{padding:14px 16px 40px}
+#status{color:var(--mute);padding:20px 0}
+#list{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:12px}
+.c{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:8px}
+.c h2{font-size:18px;line-height:1.2}
+.meta{font-size:14px;color:var(--mute)}
+.ln{font-size:15px;display:flex;gap:6px;align-items:flex-start;overflow-wrap:anywhere}
+.ln a{color:inherit}
+.ln .k{flex:none;color:var(--mute);width:52px;font-size:13px;padding-top:2px}
+.cp{min-height:30px;padding:0 8px;font-size:12px;background:transparent;border:1px solid var(--line);flex:none}
+.note{font-size:14px;color:var(--mute);border-left:3px solid var(--coral);padding-left:8px}
+.c.hot{border-color:var(--hot);box-shadow:inset 4px 0 0 var(--hot)}
+.hotTag{align-self:flex-start;font-size:12px;font-weight:600;color:var(--hot);background:var(--hotbg);border-radius:20px;padding:2px 10px}
+.t.hotB.on{background:var(--hotbg);border-color:var(--hot);color:var(--hot)}
+.rline{font-size:14px;background:var(--bg);border-radius:8px;padding:6px 8px}
+.rline.late{color:var(--coral)}
+.tabs button[data-tab=hot][aria-pressed=true]{background:var(--hot);border-color:var(--hot)}
+.dup{font-size:13px;background:var(--warnbg);border-radius:8px;padding:6px 8px}
+.acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:auto;padding-top:4px}
+.t{flex:1 1 0;background:transparent;border:1.5px solid var(--line);font-size:14px;padding:0 8px}
+.t.on{background:var(--okbg);border-color:var(--ok);color:var(--ok)}
+.t.on::before{content:"✓ "}
+.sm{background:transparent;border:1px solid var(--line);font-size:14px;font-weight:500}
+.last{font-size:14px}.last b{font-weight:600}.old{color:var(--coral)}
+.empty{grid-column:1/-1;color:var(--mute);padding:30px 0;text-align:center}
+footer{border-top:1px solid var(--line);padding:16px;color:var(--mute);font-size:14px}
+.impL{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--line);font-weight:500;color:var(--ink);cursor:pointer}
+.empty .sm{margin-top:12px}
+</style>
+<main><div class="wrap">
+  <div id="status">Cargando la lista…</div>
+  <div id="list"></div>
+</div></main>
+<footer><div class="wrap row">
+  <span style="flex:1">Los cambios se guardan solos en tu cuenta y se ven en cualquier dispositivo.</span>
+  <button class="sm" id="csvBtn">Copiar lista (CSV)</button>
+  <button class="sm" id="expBtn">Bajar respaldo</button>
+  <label class="sm impL" for="impFile">Importar respaldo</label>
+  <input type="file" id="impFile" accept=".json,application/json" hidden>
+</div></footer>
+</div>
+
+<style>
+dialog{border:0;border-radius:16px;padding:0;width:min(560px,calc(100% - 24px));max-height:calc(100dvh - 24px);background:var(--bg);color:var(--ink)}
+dialog::backdrop{background:rgba(0,0,0,.6)}
+form{padding:18px;display:grid;gap:12px}
+form h2{font-size:24px}
+label{display:grid;gap:4px;font-size:14px;font-weight:500}
+form input:not([type=checkbox]),form textarea,form select{min-height:44px;border:1px solid var(--line);border-radius:10px;padding:8px 12px;background:var(--card);font-size:16px}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+.chk{display:flex;gap:10px;align-items:center;min-height:44px;font-size:16px}
+.chk input{width:22px;height:22px;accent-color:var(--coral)}
+#warn{display:none;background:var(--warnbg);border:1.5px solid var(--coral);border-radius:12px;padding:10px 12px;font-size:14px}
+#warn b{color:var(--coral)}
+#warn ul{margin:6px 0 0;padding-left:18px}
+#warn button{min-height:32px;font-size:13px;padding:0 8px;margin-left:6px;background:transparent;border:1px solid var(--coral)}
+.fbtns{display:flex;gap:8px;flex-wrap:wrap}
+.save{background:var(--coral);color:#fff;flex:1}
+.del{background:transparent;color:var(--coral);border:1px solid var(--coral)}
+.cancel{background:transparent;border:1px solid var(--line)}
+#rQuick button{font-size:14px;font-weight:500;flex:1 1 auto}
+.calBtn{display:flex;align-items:center;justify-content:center;min-height:48px;border-radius:10px;background:var(--g);color:#fff;border:1px solid var(--line);text-decoration:none;font-weight:600}
+#toast{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);background:#09090a;border:1px solid #333;color:#fff;border-radius:12px;padding:8px 8px 8px 14px;display:none;align-items:center;gap:10px;z-index:20;max-width:calc(100% - 24px);font-size:15px}
+#toast button{background:var(--coral);color:#fff;min-height:36px}
+</style>
+<dialog id="dlg">
+  <form id="f" method="dialog" novalidate>
+    <h2 id="fTitle">Nuevo negocio</h2>
+    <label>Nombre del negocio<input id="fName" required autocomplete="off"></label>
+    <div id="warn" role="alert"></div>
+    <label>Email(s) <input id="fEmails" type="text" inputmode="email" autocomplete="off" placeholder="separa varios con /"></label>
+    <div class="two">
+      <label>Teléfono<input id="fPhone" type="text" inputmode="tel" autocomplete="off"></label>
+      <label>Pueblo / ubicación<input id="fTown" autocomplete="off"></label>
+    </div>
+    <div class="two">
+      <label>Dueño / contacto<input id="fOwner" autocomplete="off"></label>
+      <label>Categoría<select id="fCat"></select><input id="fCatNew" placeholder="Nombre de la nueva categoría" autocomplete="off" style="display:none"></label>
+    </div>
+    
+    <label>Comentarios<textarea id="fNotes" rows="2"></textarea></label>
+    <div class="two">
+      <label class="chk"><input type="checkbox" id="fSent"> Email enviado</label>
+      <label class="chk"><input type="checkbox" id="fCalled"> Llamado</label>
+      <label class="chk"><input type="checkbox" id="fHot"> Interesado (seguimiento)</label>
+    </div>
+    <label>Fecha del último email<input id="fDate" type="date"></label>
+    <div class="fbtns">
+      <button type="button" class="cancel" id="fCancel">Cancelar</button>
+      <button type="button" class="del" id="fDel">Borrar</button>
+      <button type="submit" class="save" id="fSave">Guardar</button>
+    </div>
+  </form>
+</dialog>
+<dialog id="rdlg">
+  <form id="rf" novalidate>
+    <h2>Recordatorio</h2>
+    <div class="meta" id="rName"></div>
+    <div id="rStep1" style="display:grid;gap:12px">
+      <label>Fecha y hora<input id="rAt" type="datetime-local"></label>
+      <div class="fbtns" id="rQuick"><button type="button" class="cancel" data-q="1h">En 1 hora</button><button type="button" class="cancel" data-q="tm9">Mañana 9 a.m.</button><button type="button" class="cancel" data-q="w">En 1 semana</button></div>
+      <label>Qué hacer<textarea id="rNote" rows="2" placeholder="Ej.: llamar al dueño, enviar propuesta"></textarea></label>
+      <div class="fbtns"><button type="button" class="cancel" id="rCancel">Cancelar</button><button type="button" class="del" id="rClear">Quitar</button><button type="submit" class="save">Guardar</button></div>
+    </div>
+    <div id="rStep2" style="display:none;gap:12px">
+      <p style="margin:0">Guardado. Para que te llegue la notificación al celular, añádelo a tu calendario:</p>
+      <button type="button" class="calBtn" id="ical">Calendario del iPhone / iPad</button>
+      <a class="calBtn" id="gcal" target="_blank" rel="noopener">Google Calendar</a>
+      <button type="button" class="cancel" id="rDone">Listo</button>
+    </div>
+  </form>
+</dialog>
+<div id="toast" role="status"><span id="tMsg"></span><button id="tUndo">Deshacer</button></div>
+
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+<script>
+{
+const firebaseConfig={apiKey:"AIzaSyB3gM4gpqFSlk68BUL3Hm5C7FqhdZ1QGiQ",authDomain:"ims-residual-dl.firebaseapp.com",projectId:"ims-residual-dl",storageBucket:"ims-residual-dl.firebasestorage.app",messagingSenderId:"447171856411",appId:"1:447171856411:web:1d9c5c1ace5e420128d0be"};
+const $=i=>document.getElementById(i);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const MES=['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
+const fmt=s=>{if(!s)return'';const[y,m,d]=s.split('-');return +d+' '+MES[+m-1]+' '+y};
+const daysAgo=s=>{if(!s)return null;const[y,m,d]=s.split('-').map(Number);return Math.round((new Date(new Date().getFullYear(),new Date().getMonth(),new Date().getDate())-new Date(y,m-1,d))/864e5)};
+const STOP=new Set(['inc','llc','corp','corporation','co','pr','puerto','rico','the','de','del','la','el','los','las','y','and','company','cia']);
+const normName=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/&/g,' ').replace(/[^a-z0-9]+/g,' ').split(' ').filter(w=>w&&!STOP.has(w)).join('');
+const emailsOf=s=>(String(s||'').toLowerCase().match(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g)||[]);
+const phonesOf=s=>(String(s||'').match(/(\+?1[\s.-]?)?\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}/g)||[]).map(p=>p.replace(/\D/g,'').slice(-10));
+const atDate=s=>s?new Date(s):null;
+const fmtAt=s=>{const d=atDate(s);if(!d||isNaN(d))return'';const t=d.toLocaleTimeString('es-PR',{hour:'numeric',minute:'2-digit'});const ds=s.slice(0,10);return (ds===today()?'Hoy':fmt(ds))+', '+t};
+const pendRem=i=>!!i.remindAt&&!i.remindDone;
+const isDue=i=>pendRem(i)&&i.remindAt.slice(0,10)<=today();
+const late=i=>pendRem(i)&&atDate(i.remindAt)<new Date();
+
+let db=null,items=[],byId={},tab='all',editing=null,force=false,undo=null,loaded=false;
+
+function dupsFor(rec,skip){
+  const n=normName(rec.name),em=emailsOf(rec.emails),ph=phonesOf(rec.phone),out=[];
+  for(const o of items){
+    if(o.id===skip)continue;
+    const r=[];let strong=false;
+    const on=normName(o.name);
+    if(n.length>=3&&on===n){r.push('mismo nombre');strong=true}
+    else if(n.length>=6&&on.length>=6&&(on.includes(n)||n.includes(on)))r.push('nombre parecido');
+    const oe=emailsOf(o.emails).filter(e=>em.includes(e));
+    if(oe.length){r.push('mismo email ('+oe[0]+')');strong=true}
+    const op=phonesOf(o.phone).filter(p=>ph.includes(p));
+    if(op.length){r.push('mismo teléfono');strong=true}
+    if(r.length)out.push({o,r,strong});
+  }
+  return out.sort((a,b)=>b.strong-a.strong);
+}
+let dupMap={};
+function computeDups(){dupMap={};for(const it of items){const d=dupsFor(it,it.id).filter(x=>x.strong);if(d.length)dupMap[it.id]=d}}
+
+const TABS=[
+  ['all','Todos',()=>true],
+  ['hot','Calientes',i=>!!i.hot],
+  ['pend','Sin email',i=>!i.emailSent],
+  ['sent','Email enviado',i=>i.emailSent],
+  ['tocall','Por llamar',i=>i.emailSent&&!i.called],
+  ['called','Llamados',i=>i.called],
+  ['rem','Recordatorios',pendRem],
+  ['dup','Posibles repetidos',i=>!!dupMap[i.id]]
+];
+function renderTabs(){
+  $('tabs').innerHTML=TABS.map(([k,l,f])=>`<button data-tab="${k}" aria-pressed="${k===tab}">${l}<small>${items.filter(f).length}</small></button>`).join('');
+}
+function renderStats(){
+  const n=items.length,e=items.filter(i=>i.emailSent).length,c=items.filter(i=>i.called).length;
+  $('sTot').textContent=n;$('sHot').textContent=items.filter(i=>i.hot).length;$('sEm').textContent=e;$('sCall').textContent=c;$('sPend').textContent=n-e;
+  $('bEm').style.width=(n?e/n*100:0)+'%';$('bCall').style.width=(n?c/n*100:0)+'%';
+  $('legend').textContent=n?`${Math.round(e/n*100)}% con email enviado · ${Math.round(c/n*100)}% llamados`:'';
+}
+function card(i){
+  const ems=emailsOf(i.emails),d=daysAgo(i.lastEmail),dup=dupMap[i.id];
+  const meta=[i.category,i.town].filter(Boolean).map(esc).join(' · ');
+  return `<article class="c${i.hot?' hot':''}" data-id="${esc(i.id)}">
+    ${i.hot?'<span class="hotTag">Interesado · seguimiento</span>':''}
+    <h2>${esc(i.name)}</h2>
+    ${meta?`<div class="meta">${meta}</div>`:''}
+    ${i.owner?`<div class="ln"><span class="k">Contacto</span><span>${esc(i.owner)}</span></div>`:''}
+    ${ems.length?ems.map(e=>`<div class="ln"><span class="k">Email</span><span style="flex:1">${esc(e)}</span><button class="cp" data-copy="${esc(e)}">Copiar</button></div>`).join(''):(i.emails?`<div class="ln"><span class="k">Email</span><span>${esc(i.emails)}</span></div>`:'<div class="ln"><span class="k">Email</span><span class="meta">— sin email</span></div>')}
+    ${i.phone?`<div class="ln"><span class="k">Tel.</span><span>${phonesOf(i.phone).length?esc(i.phone).replace(/(\+?1[\s.-]?)?\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}/g,m=>`<a href="tel:${m.replace(/\D/g,'').slice(-10)}">${m}</a>`):esc(i.phone)}</span></div>`:''}
+    ${i.notes?`<div class="note">${esc(i.notes)}</div>`:''}
+    ${pendRem(i)?`<div class="rline${late(i)?' late':''}">Recordatorio: <b>${esc(fmtAt(i.remindAt))}</b>${i.remindNote?' — '+esc(i.remindNote):''}</div>`:''}
+    ${dup?`<div class="dup">Posible repetido con: ${dup.map(x=>esc(x.o.name)+' ('+x.r.join(', ')+')').join('; ')}</div>`:''}
+    <div class="last">${i.lastEmail?`Último email: <b>${fmt(i.lastEmail)}</b> <span class="${d>30?'old':'meta'}">· hace ${d===0?'hoy':d+' días'}</span>`.replace('hace hoy','hoy'):'<span class="meta">Sin fecha de email</span>'}</div>
+    <div class="acts">
+      <button class="t ${i.emailSent?'on':''}" data-act="sent">Email enviado</button>
+      <button class="t ${i.called?'on':''}" data-act="called">Llamado</button>
+      <button class="t hotB ${i.hot?'on':''}" data-act="hot">Interesado</button>
+    </div>
+    <div class="acts">
+      <button class="sm" data-act="rem" style="flex:1">${pendRem(i)?'Recordatorio':'Recordar'}</button>
+      <button class="sm" data-act="edit">Editar</button>
+    </div>
+  </article>`;
+}
+function visible(){
+  const f=TABS.find(t=>t[0]===tab)[2],q=$('q').value.trim().toLowerCase(),qn=normName(q),qd=q.replace(/\D/g,'');
+  const cf=$('catF').value;
+  let v=items.filter(f).filter(i=>!cf||(cf==='__none'?!i.category:i.category===cf)).filter(i=>{
+    if(!q)return true;
+    const hay=[i.name,i.emails,i.town,i.owner,i.category,i.notes].join(' ').toLowerCase();
+    return hay.includes(q)||(qn&&normName(i.name).includes(qn))||(qd.length>=4&&String(i.phone).replace(/\D/g,'').includes(qd));
+  });
+  const s=tab==='rem'?'rem':$('sort').value;
+  const cmp={new:(a,b)=>(b.order??0)-(a.order??0),name:(a,b)=>a.name.localeCompare(b.name,'es'),
+    old:(a,b)=>(a.lastEmail||'9999').localeCompare(b.lastEmail||'9999'),recent:(a,b)=>(b.lastEmail||'').localeCompare(a.lastEmail||''),
+    rem:(a,b)=>(pendRem(a)?a.remindAt:'9999').localeCompare(pendRem(b)?b.remindAt:'9999')}[s];
+  return v.sort(cmp);
+}
+function renderToday(){
+  const due=items.filter(isDue).sort((a,b)=>a.remindAt.localeCompare(b.remindAt));
+  $('today').style.display=due.length?'block':'none';
+  $('tCount').textContent='('+due.length+')';
+  $('tList').innerHTML=due.map(i=>`<div class="rem" data-id="${esc(i.id)}"><div><b>${esc(i.name)}</b><small class="${late(i)?'late':''}">${esc(fmtAt(i.remindAt))}${i.remindAt.slice(0,10)<today()?' · atrasado':''}</small>${i.remindNote?`<small> — ${esc(i.remindNote)}</small>`:''}</div><button class="sm" data-r="see">Ver</button><button class="sm" data-r="done">Hecho</button></div>`).join('');
+}
+function renderCatF(){
+  const s=$('catF'),cur=s.value,cnt={};let none=0;
+  for(const i of items){if(i.category)cnt[i.category]=(cnt[i.category]||0)+1;else none++}
+  const cats=Object.keys(cnt).sort((a,b)=>a.localeCompare(b,'es'));
+  s.innerHTML='<option value="">Todas las categorías</option>'+cats.map(c=>`<option value="${esc(c)}">${esc(c)} (${cnt[c]})</option>`).join('')+(none?`<option value="__none">Sin categoría (${none})</option>`:'');
+  s.value=(cur&&(cnt[cur]||(cur==='__none'&&none)))?cur:'';
+  s.classList.toggle('on',!!s.value);
+}
+function render(){
+  renderStats();renderTabs();renderToday();renderCatF();
+  const v=visible();
+  $('list').innerHTML=v.length?v.map(card).join(''):`<div class="empty">${items.length?'Nada coincide con este filtro.':'La lista está vacía. Agrega tu primer negocio o importa tu respaldo.<br><label class="sm impL" for="impFile">Importar respaldo</label>'}</div>`;
+}
+
+function toast(msg,undoFn){
+  undo=undoFn;$('tMsg').textContent=msg;$('tUndo').style.display=undoFn?'':'none';
+  $('toast').style.display='flex';clearTimeout(toast.t);toast.t=setTimeout(()=>{$('toast').style.display='none';undo=null},6000);
+}
+const strip=i=>{const{id,...d}=i;return d};
+async function save(id,data){
+  if(!db){toast('No se pudo guardar: inicia sesión otra vez.');return false}
+  try{await db.doc('prospects/'+id).set(data);return true}catch(e){toast('No se pudo guardar. Intenta otra vez.');return false}
+}
+async function patch(id,fields,msg){
+  const prev=strip(byId[id]);const next={...prev,...fields,updated:today()};
+  Object.assign(byId[id],fields);render();
+  if(await save(id,next))toast(msg,()=>save(id,prev));
+}
+
+$('list').addEventListener('click',e=>{
+  const cp=e.target.closest('[data-copy]');
+  if(cp){navigator.clipboard?.writeText(cp.dataset.copy).then(()=>toast('Email copiado'),()=>toast('No se pudo copiar'));return}
+  const b=e.target.closest('[data-act]');if(!b)return;
+  const id=b.closest('.c').dataset.id,i=byId[id];
+  if(b.dataset.act==='sent'){const on=!i.emailSent;patch(id,on?{emailSent:on,lastEmail:today()}:{emailSent:on},on?'Marcado: email enviado':'Desmarcado: email')}
+  if(b.dataset.act==='called')patch(id,{called:!i.called},!i.called?'Marcado: llamado':'Desmarcado: llamado');
+  if(b.dataset.act==='today')patch(id,{emailSent:true,lastEmail:today()},'Último email: hoy');
+  if(b.dataset.act==='hot')patch(id,{hot:!i.hot},!i.hot?'Marcado: interesado':'Quitado de interesados');
+  if(b.dataset.act==='rem')openRem(i);
+  if(b.dataset.act==='edit')openForm(i);
+});
+$('tabs').addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(b){tab=b.dataset.tab;render()}});
+$('addBtn').addEventListener('click',()=>openForm());
+$('q').addEventListener('input',render);$('catF').addEventListener('change',render);$('sort').addEventListener('change',render);
+$('tUndo').addEventListener('click',()=>{if(undo)undo();$('toast').style.display='none';undo=null});
+
+const F={name:'fName',emails:'fEmails',phone:'fPhone',town:'fTown',owner:'fOwner',category:'fCat',notes:'fNotes',lastEmail:'fDate'};
+const BASE=['Ferreterías','Restaurantes','Coffee Shop','Cash & Carry','Distribución de Productos','Panaderías','Supermercados','Gomeras','Hoteles','Puertas y Ventanas','Losas','Food Truck','Página Web'];
+let extraCats=[];
+function fillCats(cur){
+  const all=[...BASE,...extraCats.filter(c=>!BASE.includes(c))];
+  const opts=['<option value="">— Escoge una —</option>',...all.map(c=>`<option value="${esc(c)}">${esc(c)}</option>`)];
+  if(cur&&!all.includes(cur))opts.push(`<option value="${esc(cur)}">${esc(cur)} (actual)</option>`);
+  opts.push('<option value="__new">+ Agregar nueva categoría</option>');
+  $('fCat').innerHTML=opts.join('');
+}
+$('fCat').addEventListener('change',()=>{const n=$('fCat').value==='__new';$('fCatNew').style.display=n?'':'none';if(n)$('fCatNew').focus()});
+function formRec(){const r={};for(const k in F)r[k]=$(F[k]).value.trim();if(r.category==='__new')r.category=$('fCatNew').value.trim();r.emailSent=$('fSent').checked;r.called=$('fCalled').checked;r.hot=$('fHot').checked;return r}
+function openForm(i){
+  editing=i||null;force=false;
+  $('fTitle').textContent=i?'Editar negocio':'Nuevo negocio';
+  fillCats(i?.category||'');$('fCatNew').value='';$('fCatNew').style.display='none';
+  for(const k in F)$(F[k]).value=i?i[k]||'':'';
+  $('fSent').checked=!!i?.emailSent;$('fCalled').checked=!!i?.called;$('fHot').checked=!!i?.hot;
+  $('fDel').style.display=i?'':'none';$('fSave').textContent='Guardar';
+  checkDup();const dl=$('dlg');try{dl.showModal()}catch{dl.setAttribute('open','')}if(!i)$('fName').focus();
+}
+function checkDup(){
+  const r=formRec(),w=$('warn');force=false;$('fSave').textContent='Guardar';
+  if(!r.name&&!r.emails&&!r.phone){w.style.display='none';return[]}
+  const d=dupsFor(r,editing?.id);
+  if(!d.length){w.style.display='none';return d}
+  const strong=d.some(x=>x.strong);
+  w.innerHTML=`<b>${strong?'Ya está en la lista':'Se parece a uno de la lista'}</b><ul>${d.slice(0,5).map(x=>`<li><strong>${esc(x.o.name)}</strong> — ${esc(x.r.join(', '))}${x.o.emailSent?' · email enviado':''}<button type="button" data-open="${esc(x.o.id)}">Ver</button></li>`).join('')}</ul>`;
+  w.style.display='block';return d;
+}
+['fName','fEmails','fPhone'].forEach(id=>$(id).addEventListener('input',checkDup));
+$('fSent').addEventListener('change',()=>{if($('fSent').checked&&!$('fDate').value)$('fDate').value=today()});
+$('warn').addEventListener('click',e=>{const b=e.target.closest('[data-open]');if(b){$('dlg').close();tab='all';$('q').value=byId[b.dataset.open].name;render();window.scrollTo(0,0)}});
+$('fCancel').addEventListener('click',()=>$('dlg').close());
+$('f').addEventListener('submit',async e=>{
+  e.preventDefault();const r=formRec();
+  if(!r.name){$('fName').focus();return}
+  if($('fCat').value==='__new'&&!r.category){$('fCatNew').focus();return}
+  if(r.category&&$('fCat').value==='__new'&&!BASE.includes(r.category)&&!extraCats.includes(r.category)&&db){extraCats=[...extraCats,r.category];db.doc('settings/categories').set({list:extraCats}).catch(()=>{})}
+  const d=checkDup();
+  if(!editing&&d.some(x=>x.strong)){toast('No se guardó: ese negocio ya está en la lista.');return}
+  if(d.length&&!force){force=true;$('fSave').textContent='Guardar de todos modos';return}
+  if(editing){
+    const prev=strip(byId[editing.id]),next={...prev,...r,updated:today()};
+    $('dlg').close();if(await save(editing.id,next))toast('Cambios guardados',()=>save(editing.id,prev));
+  }else{
+    const id='p'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+    const order=Math.max(0,...items.map(i=>i.order||0))+1;
+    $('dlg').close();
+    if(await save(id,{...r,created:today(),updated:today(),order})){tab='all';$('q').value='';$('sort').value='new';toast('Agregado: '+r.name,()=>db.doc('prospects/'+id).delete())}
+  }
+});
+$('fDel').addEventListener('click',async()=>{
+  if($('fDel').dataset.sure!=='1'){$('fDel').dataset.sure='1';$('fDel').textContent='¿Seguro? Toca otra vez';setTimeout(()=>{$('fDel').dataset.sure='';$('fDel').textContent='Borrar'},4000);return}
+  $('fDel').dataset.sure='';$('fDel').textContent='Borrar';
+  const id=editing.id,prev=strip(byId[id]);$('dlg').close();
+  try{await db.doc('prospects/'+id).delete();toast('Borrado: '+prev.name,()=>save(id,prev))}catch{toast('No se pudo borrar')}
+});
+
+let remId=null;
+const pad=n=>String(n).padStart(2,'0');
+const toLocalInput=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())+'T'+pad(d.getHours())+':'+pad(d.getMinutes());
+const utc=d=>d.getUTCFullYear()+pad(d.getUTCMonth()+1)+pad(d.getUTCDate())+'T'+pad(d.getUTCHours())+pad(d.getUTCMinutes())+'00Z';
+function openRem(i){
+  remId=i.id;$('rName').textContent=i.name;
+  $('rAt').value=pendRem(i)?i.remindAt:'';$('rNote').value=pendRem(i)?i.remindNote||'':'';
+  $('rClear').style.display=pendRem(i)?'':'none';
+  $('rStep1').style.display='grid';$('rStep2').style.display='none';
+  const dl=$('rdlg');try{dl.showModal()}catch{dl.setAttribute('open','')}
+}
+function calInfo(i){const s=new Date(i.remindAt),e=new Date(s.getTime()+15*6e4);
+  const title='IMS: '+i.name+(i.remindNote?' — '+i.remindNote:'');
+  const det=[i.remindNote,i.phone&&'Tel: '+i.phone,i.emails&&'Email: '+i.emails,i.owner&&'Contacto: '+i.owner].filter(Boolean).join('\n');
+  return{s,e,title,det}}
+$('rQuick').addEventListener('click',e=>{const b=e.target.closest('[data-q]');if(!b)return;const d=new Date();d.setSeconds(0,0);
+  if(b.dataset.q==='1h')d.setHours(d.getHours()+1);
+  if(b.dataset.q==='tm9'){d.setDate(d.getDate()+1);d.setHours(9,0)}
+  if(b.dataset.q==='w'){d.setDate(d.getDate()+7);d.setHours(9,0)}
+  $('rAt').value=toLocalInput(d)});
+$('rCancel').addEventListener('click',()=>$('rdlg').close());
+$('rDone').addEventListener('click',()=>$('rdlg').close());
+$('rClear').addEventListener('click',()=>{$('rdlg').close();patch(remId,{remindAt:'',remindNote:'',remindDone:false},'Recordatorio quitado')});
+$('rf').addEventListener('submit',e=>{e.preventDefault();
+  const at=$('rAt').value;if(!at){$('rAt').focus();return}
+  const note=$('rNote').value.trim();
+  patch(remId,{remindAt:at,remindNote:note,remindDone:false},'Recordatorio guardado');
+  const c=calInfo({...byId[remId],remindAt:at,remindNote:note});
+  $('gcal').href='https://calendar.google.com/calendar/render?action=TEMPLATE&text='+encodeURIComponent(c.title)+'&dates='+utc(c.s)+'/'+utc(c.e)+'&details='+encodeURIComponent(c.det);
+  $('rStep1').style.display='none';$('rStep2').style.display='grid';
+});
+$('ical').addEventListener('click',async()=>{
+  const i=byId[remId];if(!i)return;const c=calInfo(i);
+  const ex=s=>String(s).replace(/[\\;,]/g,m=>'\\'+m).replace(/\n/g,'\\n');
+  const ics=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//IMS//Email Web//ES','BEGIN:VEVENT','UID:'+remId+'-'+Date.now()+'@imsemailweb','DTSTAMP:'+utc(new Date()),'DTSTART:'+utc(c.s),'DTEND:'+utc(c.e),'SUMMARY:'+ex(c.title),'DESCRIPTION:'+ex(c.det),'BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:'+ex(c.title),'TRIGGER:-PT0M','END:VALARM','END:VEVENT','END:VCALENDAR'].join('\r\n');
+  location.href='data:text/calendar;charset=utf-8,'+encodeURIComponent(ics);
+});
+$('tList').addEventListener('click',e=>{const b=e.target.closest('[data-r]');if(!b)return;const id=b.closest('.rem').dataset.id;
+  if(b.dataset.r==='done')patch(id,{remindDone:true},'Recordatorio completado');
+  else{tab='all';$('q').value=byId[id].name;render();$('list').scrollIntoView({behavior:'smooth'})}});
+const alerted=new Set();
+setInterval(()=>{const n=new Date();for(const i of items)if(pendRem(i)&&!alerted.has(i.id+i.remindAt)&&atDate(i.remindAt)<=n&&n-atDate(i.remindAt)<36e5){alerted.add(i.id+i.remindAt);toast('Recordatorio: '+i.name+(i.remindNote?' — '+i.remindNote:''))}renderToday()},30000);
+
+const COLS=[['name','Nombre'],['emails','Email'],['phone','Teléfono'],['town','Pueblo'],['owner','Contacto'],['category','Categoría'],['emailSent','Email enviado'],['called','Llamado'],['lastEmail','Último email'],['hot','Interesado'],['remindAt','Recordatorio'],['remindNote','Nota recordatorio'],['notes','Comentarios']];
+const val=(i,k)=>k==='emailSent'||k==='called'||k==='hot'?(i[k]?'Sí':'No'):i[k]||'';
+$('csvBtn').addEventListener('click',()=>{
+  const q=s=>'"'+String(s).replace(/"/g,'""')+'"';
+  const csv=[COLS.map(c=>q(c[1])).join(','),...items.slice().sort((a,b)=>(a.order||0)-(b.order||0)).map(i=>COLS.map(c=>q(val(i,c[0]))).join(','))].join('\n');
+  navigator.clipboard?.writeText(csv).then(()=>toast('Lista copiada. Pégala en Excel o Sheets.'),()=>toast('No se pudo copiar'));
+});
+
+// ---------- Firebase ----------
+let unsubs=[];
+function show(w){$('boot').style.display=w==='boot'?'block':'none';$('auth').style.display=w==='auth'?'flex':'none';$('app').style.display=w==='app'?'block':'none'}
+if(typeof firebase==='undefined'){$('boot').textContent='No se pudo conectar con Firebase. Abre la página desde tu link de GitHub en Safari.'}
+else{
+firebase.initializeApp(firebaseConfig);
+const auth=firebase.auth(),fs=firebase.firestore();
+$('authF').addEventListener('submit',async e=>{e.preventDefault();
+  const em=$('aEmail').value.trim(),pw=$('aPass').value;$('aErr').textContent='';
+  if(!em||!pw){$('aErr').textContent='Completa email y contraseña';return}
+  $('aBtn').disabled=true;
+  try{await auth.signInWithEmailAndPassword(em,pw)}catch(err){
+    const m={'auth/invalid-email':'Email inválido','auth/user-not-found':'No existe una cuenta con ese email','auth/wrong-password':'Contraseña incorrecta','auth/invalid-credential':'Email o contraseña incorrectos','auth/too-many-requests':'Demasiados intentos. Espera un momento'};
+    $('aErr').textContent=m[err.code]||err.message}
+  $('aBtn').disabled=false});
+$('logoutBtn').addEventListener('click',()=>auth.signOut());
+auth.onAuthStateChanged(user=>{
+  unsubs.forEach(u=>u());unsubs=[];items=[];byId={};loaded=false;
+  if(!user){db=null;show('auth');return}
+  $('uEmail').textContent=user.email||'';show('app');
+  const base='users/'+user.uid+'/';
+  db={doc:p=>fs.doc(base+p),collection:p=>fs.collection(base+p),batch:()=>fs.batch()};
+  $('status').style.display='block';$('status').textContent='Cargando la lista…';
+  const timer=setTimeout(()=>{if(!loaded)$('status').textContent='La lista está tardando en cargar. Revisa tu conexión.'},10000);
+  unsubs.push(db.collection('settings').onSnapshot(s=>{const d=s.docs.find(x=>x.id==='categories');extraCats=d?(d.data().list||[]):[]},()=>{}));
+  unsubs.push(db.collection('prospects').onSnapshot(snap=>{
+    if(!snap.docs.length&&snap.metadata.fromCache)return;
+    loaded=true;clearTimeout(timer);$('status').style.display='none';
+    items=snap.docs.map(d=>({id:d.id,...d.data()}));byId=Object.fromEntries(items.map(i=>[i.id,i]));
+    computeDups();render();
+  },err=>{clearTimeout(timer);$('status').textContent=err.code==='permission-denied'?'Firebase no deja leer la lista: falta actualizar las reglas de Firestore.':'No se pudo cargar la lista.'}));
+});
+}
+// ---------- Respaldo ----------
+$('expBtn').addEventListener('click',()=>{
+  const data={app:'IMS Email Web',version:1,exported:today(),prospects:items.map(i=>({...i}))};
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/json'}));
+  a.download='IMS_Email_Web_respaldo_'+today()+'.json';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000);
+});
+$('impFile').addEventListener('change',async e=>{
+  const f=e.target.files[0];e.target.value='';if(!f||!db)return;
+  let list;try{const j=JSON.parse(await f.text());list=Array.isArray(j)?j:j.prospects}catch{toast('Ese archivo no es un respaldo válido');return}
+  if(!Array.isArray(list)||!list.length){toast('El archivo no tiene negocios');return}
+  const add=[];let skip=0,ord=Math.max(0,...items.map(i=>i.order||0));
+  for(const r of list){if(!r||!r.name)continue;
+    const{id,...d}=r;
+    if((id&&byId[id])||dupsFor(d,null).some(x=>x.strong)){skip++;continue}
+    if(d.order==null)d.order=++ord;
+    add.push([id||('p'+Date.now().toString(36)+Math.random().toString(36).slice(2,8)+add.length),d])}
+  if(!add.length){toast('Nada nuevo para importar ('+skip+' ya estaban)');return}
+  toast('Importando '+add.length+' negocios…');
+  try{for(let k=0;k<add.length;k+=400){const b=db.batch();for(const[nid,d]of add.slice(k,k+400))b.set(db.doc('prospects/'+nid),d);await b.commit()}
+    toast('Importados: '+add.length+(skip?' · ya estaban: '+skip:''))}catch(err){toast(err.code==='permission-denied'?'Firebase no dejó guardar: revisa las reglas':'No se pudo importar')}
+});
+}
+</script>
+</body>
+</html>
