@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:dark;--bg:light-dark(#f6f6f7,#0f0f11);--ink:light-dark(#111113,#f4f4f5);--mute:light-dark(#5f5f66,#a1a1aa);--line:light-dark(#e2e2e5,#2a2a2e);--card:light-dark(#fff,#18181b);--g:#09090a;--lime:#d4d4d8;--ok:light-dark(#c4161c,#ff5a5f);--okbg:light-dark(#fdeaea,#3a1214);--coral:#E31E24;--warnbg:light-dark(#fdeaea,#2e1213);--hot:light-dark(#15803d,#4ade80);--hotbg:light-dark(#e7f7ec,#0f2e1c);--sig:light-dark(#a16207,#fbbf24);--sigbg:light-dark(#fef6dc,#2e2306)}
+:root{color-scheme:dark;--bg:light-dark(#f6f6f7,#0f0f11);--ink:light-dark(#111113,#f4f4f5);--mute:light-dark(#5f5f66,#a1a1aa);--line:light-dark(#e2e2e5,#2a2a2e);--card:light-dark(#fff,#18181b);--g:#09090a;--lime:#d4d4d8;--ok:light-dark(#c4161c,#ff5a5f);--okbg:light-dark(#fdeaea,#3a1214);--coral:#E31E24;--warnbg:light-dark(#fdeaea,#2e1213);--hot:light-dark(#15803d,#4ade80);--hotbg:light-dark(#e7f7ec,#0f2e1c);--sig:light-dark(#a16207,#fbbf24);--sigbg:light-dark(#fef6dc,#2e2306);--fb:#3b82f6;--fbbg:#0f1d3a}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
 h1,h2{font-family:"Inter Tight",Inter,sans-serif;line-height:1.05;margin:0}
@@ -132,6 +132,13 @@ main{padding:14px 16px 40px}
 .rline.late{color:var(--coral)}
 .tabs button[data-tab=hot][aria-pressed=true]{background:var(--hot);border-color:var(--hot)}
 .tabs button[data-tab=sig][aria-pressed=true]{background:var(--sig);border-color:var(--sig);color:#1a1300}
+.c.fb{border-color:var(--fb);box-shadow:inset 4px 0 0 var(--fb)}
+.tags{display:flex;gap:6px;flex-wrap:wrap}.tags:empty{display:none}
+.fbTag{align-self:flex-start;font-size:12px;font-weight:700;color:#93c5fd;background:var(--fbbg);border-radius:20px;padding:2px 10px}
+.sm.fbB.on{background:var(--fbbg);border-color:var(--fb);color:#93c5fd;font-weight:600}
+.sm.fbB.on::before{content:"✓ "}
+.tabs button[data-tab=fb][aria-pressed=true]{background:var(--fb);border-color:var(--fb)}
+.acts .sm{flex:1 1 calc(50% - 6px);padding:0 10px}
 .c.sig{border-color:var(--sig);box-shadow:inset 4px 0 0 var(--sig)}
 .sigTag{align-self:flex-start;font-size:12px;font-weight:700;color:var(--sig);background:var(--sigbg);border-radius:20px;padding:2px 10px}
 .sm.sigB.on{background:var(--sigbg);border-color:var(--sig);color:var(--sig);font-weight:600}
@@ -205,6 +212,7 @@ form input:not([type=checkbox]),form textarea,form select{min-height:44px;border
       <label class="chk"><input type="checkbox" id="fCalled"> Llamado</label>
       <label class="chk"><input type="checkbox" id="fHot"> Interesado (seguimiento)</label>
       <label class="chk"><input type="checkbox" id="fSig"> Firmado</label>
+      <label class="chk"><input type="checkbox" id="fFb"> Viene de Facebook</label>
     </div>
     <label>Fecha del último email<input id="fDate" type="date"></label>
     <div class="fbtns">
@@ -281,6 +289,7 @@ const TABS=[
   ['all','Todos',()=>true],
   ['hot','Calientes',i=>!!i.hot&&!i.signed],
   ['sig','Firmados',i=>!!i.signed],
+  ['fb','Facebook',i=>!!i.fb],
   ['pend','Sin email',i=>!i.emailSent&&!i.signed],
   ['sent','Email enviado',i=>i.emailSent],
   ['tocall','Por llamar',i=>i.emailSent&&!i.called&&!i.signed],
@@ -300,8 +309,8 @@ function renderStats(){
 function card(i){
   const ems=emailsOf(i.emails),d=daysAgo(i.lastEmail),dup=dupMap[i.id];
   const meta=[i.category,i.town].filter(Boolean).map(esc).join(' · ');
-  return `<article class="c${i.signed?' sig':i.hot?' hot':''}" data-id="${esc(i.id)}">
-    ${i.signed?`<span class="sigTag">Firmado${i.signedDate?' · '+fmt(i.signedDate):''} · no enviar más emails</span>`:i.hot?'<span class="hotTag">Interesado · seguimiento</span>':''}
+  return `<article class="c${i.signed?' sig':i.hot?' hot':i.fb?' fb':''}" data-id="${esc(i.id)}">
+    <div class="tags">${i.signed?`<span class="sigTag">Firmado${i.signedDate?' · '+fmt(i.signedDate):''} · no enviar más emails</span>`:i.hot?'<span class="hotTag">Interesado · seguimiento</span>':''}${i.fb?'<span class="fbTag">Facebook</span>':''}</div>
     <h2>${esc(i.name)}</h2>
     ${meta?`<div class="meta">${meta}</div>`:''}
     ${i.owner?`<div class="ln"><span class="k">Contacto</span><span>${esc(i.owner)}</span></div>`:''}
@@ -317,8 +326,9 @@ function card(i){
       <button class="t hotB ${i.hot?'on':''}" data-act="hot">Interesado</button>
     </div>
     <div class="acts">
+      <button class="sm fbB ${i.fb?'on':''}" data-act="fb">Facebook</button>
       <button class="sm sigB ${i.signed?'on':''}" data-act="sig">Firmado</button>
-      <button class="sm" data-act="rem" style="flex:1">${pendRem(i)?'Recordatorio':'Recordar'}</button>
+      <button class="sm" data-act="rem">${pendRem(i)?'Recordatorio':'Recordar'}</button>
       <button class="sm" data-act="edit">Editar</button>
     </div>
   </article>`;
@@ -381,6 +391,7 @@ $('list').addEventListener('click',e=>{
   if(b.dataset.act==='called')patch(id,{called:!i.called},!i.called?'Marcado: llamado':'Desmarcado: llamado');
   if(b.dataset.act==='today')patch(id,{emailSent:true,lastEmail:today()},'Último email: hoy');
   if(b.dataset.act==='hot')patch(id,{hot:!i.hot},!i.hot?'Marcado: interesado':'Quitado de interesados');
+  if(b.dataset.act==='fb')patch(id,{fb:!i.fb},!i.fb?'Marcado: viene de Facebook':'Quitado de Facebook');
   if(b.dataset.act==='sig')patch(id,i.signed?{signed:false}:{signed:true,signedDate:today(),hot:false},i.signed?'Quitado de firmados':'¡Firmado! '+i.name);
   if(b.dataset.act==='rem')openRem(i);
   if(b.dataset.act==='edit')openForm(i);
@@ -401,13 +412,13 @@ function fillCats(cur){
   $('fCat').innerHTML=opts.join('');
 }
 $('fCat').addEventListener('change',()=>{const n=$('fCat').value==='__new';$('fCatNew').style.display=n?'':'none';if(n)$('fCatNew').focus()});
-function formRec(){const r={};for(const k in F)r[k]=$(F[k]).value.trim();if(r.category==='__new')r.category=$('fCatNew').value.trim();r.emailSent=$('fSent').checked;r.called=$('fCalled').checked;r.hot=$('fHot').checked;r.signed=$('fSig').checked;return r}
+function formRec(){const r={};for(const k in F)r[k]=$(F[k]).value.trim();if(r.category==='__new')r.category=$('fCatNew').value.trim();r.emailSent=$('fSent').checked;r.called=$('fCalled').checked;r.hot=$('fHot').checked;r.signed=$('fSig').checked;r.fb=$('fFb').checked;return r}
 function openForm(i){
   editing=i||null;force=false;
   $('fTitle').textContent=i?'Editar negocio':'Nuevo negocio';
   fillCats(i?.category||'');$('fCatNew').value='';$('fCatNew').style.display='none';
   for(const k in F)$(F[k]).value=i?i[k]||'':'';
-  $('fSent').checked=!!i?.emailSent;$('fCalled').checked=!!i?.called;$('fHot').checked=!!i?.hot;$('fSig').checked=!!i?.signed;
+  $('fSent').checked=!!i?.emailSent;$('fCalled').checked=!!i?.called;$('fHot').checked=!!i?.hot;$('fSig').checked=!!i?.signed;$('fFb').checked=!!i?.fb;
   $('fDel').style.display=i?'':'none';$('fSave').textContent='Guardar';
   checkDup();const dl=$('dlg');try{dl.showModal()}catch{dl.setAttribute('open','')}if(!i)$('fName').focus();
 }
@@ -493,8 +504,8 @@ $('tList').addEventListener('click',e=>{const b=e.target.closest('[data-r]');if(
 const alerted=new Set();
 setInterval(()=>{const n=new Date();for(const i of items)if(pendRem(i)&&!alerted.has(i.id+i.remindAt)&&atDate(i.remindAt)<=n&&n-atDate(i.remindAt)<36e5){alerted.add(i.id+i.remindAt);toast('Recordatorio: '+i.name+(i.remindNote?' — '+i.remindNote:''))}renderToday()},30000);
 
-const COLS=[['name','Nombre'],['emails','Email'],['phone','Teléfono'],['town','Pueblo'],['owner','Contacto'],['category','Categoría'],['emailSent','Email enviado'],['called','Llamado'],['lastEmail','Último email'],['hot','Interesado'],['signed','Firmado'],['signedDate','Fecha firmado'],['remindAt','Recordatorio'],['remindNote','Nota recordatorio'],['notes','Comentarios']];
-const val=(i,k)=>k==='emailSent'||k==='called'||k==='hot'||k==='signed'?(i[k]?'Sí':'No'):i[k]||'';
+const COLS=[['name','Nombre'],['emails','Email'],['phone','Teléfono'],['town','Pueblo'],['owner','Contacto'],['category','Categoría'],['emailSent','Email enviado'],['called','Llamado'],['lastEmail','Último email'],['hot','Interesado'],['signed','Firmado'],['fb','Facebook'],['signedDate','Fecha firmado'],['remindAt','Recordatorio'],['remindNote','Nota recordatorio'],['notes','Comentarios']];
+const val=(i,k)=>k==='emailSent'||k==='called'||k==='hot'||k==='signed'||k==='fb'?(i[k]?'Sí':'No'):i[k]||'';
 $('csvBtn').addEventListener('click',()=>{
   const q=s=>'"'+String(s).replace(/"/g,'""')+'"';
   const csv=[COLS.map(c=>q(c[1])).join(','),...items.slice().sort((a,b)=>(a.order||0)-(b.order||0)).map(i=>COLS.map(c=>q(val(i,c[0]))).join(','))].join('\n');
